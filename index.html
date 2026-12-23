@@ -679,34 +679,29 @@
         <button type="button" class="btn btn-primary btn-block" data-action="save-profile">Simpan Profil</button>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Penyimpanan Awan (Supabase)</h2>
-            <p class="card-sub" id="cloudStatusDesc">Belum terhubung — memakai penyimpanan lokal.</p>
-          </div>
-        </div>
-        <div class="form-group">
+      <details class="card">
+        <summary class="card-title">Sinkron Cloud</summary>
+        <p class="card-sub" id="cloudStatusDesc">Belum terhubung — memakai penyimpanan lokal.</p>
+        <p class="card-sub" style="margin-bottom:10px">Sinkron terakhir: <span id="lastSyncText">Belum pernah</span></p>
+        <button type="button" class="btn btn-secondary btn-block" data-action="sync-now">Sinkronkan Sekarang</button>
+        <button type="button" style="margin-top:8px" class="btn btn-secondary btn-block" data-ck="logout" id="logoutBtn" hidden>Keluar</button>
+        <details id="sbConn" style="margin-top:12px">
+          <summary class="card-sub" style="margin-bottom:10px">Ubah koneksi Supabase</summary>
+          <div class="form-group">
           <label class="form-label">Supabase Project URL</label>
           <input type="text" class="input" id="sbUrlInput" placeholder="https://xxxxxx.supabase.co" />
         </div>
-        <div class="form-group">
+          <div class="form-group">
           <label class="form-label">Supabase Anon / Publishable Key</label>
           <input type="password" class="input" id="sbKeyInput" placeholder="eyJhbGciOi..." />
         </div>
-        <div style="font-size:11px; color:var(--muted); margin-bottom:12px;">
-          Tabel yang digunakan: <strong>athar_profile</strong>, <strong>athar_growth</strong>, dan <strong>athar_rundown</strong>.
-          <br />Sinkron terakhir: <span id="lastSyncText">Belum pernah</span>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="btn btn-primary btn-block" data-action="save-supabase">Simpan & Hubungkan</button>
-          <button type="button" class="btn btn-secondary btn-block" data-action="sync-now">Sinkronkan Sekarang</button>
-          <button type="button" class="btn btn-secondary btn-block" data-ck="logout" id="logoutBtn" hidden>Keluar</button>
-        </div>
-      </div>
+        </details>
+      </details>
 
-      <div class="card">
-        <h2 class="card-title" style="margin-bottom:10px;">Cadangan Data (JSON)</h2>
+      <details class="card">
+        <summary class="card-title">Cadangan Data</summary>
+        <div style="margin-top:10px">
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="btn btn-secondary btn-block" data-action="export-json">Ekspor Data ke File JSON</button>
           <label class="btn btn-secondary btn-block" style="cursor:pointer;">
@@ -716,6 +711,7 @@
           <button type="button" class="btn btn-danger btn-block" data-action="reset-data">Reset Data Contoh</button>
         </div>
       </div>
+      </details>
     </section>
     <section class="tab-panel" id="tab-periksa">
       <div class="card">
@@ -959,6 +955,7 @@
         const cfg = loadSbConfig();
         document.getElementById('sbUrlInput').value = cfg.url || '';
         document.getElementById('sbKeyInput').value = cfg.key || '';
+        document.getElementById('sbConn').open = !(cfg.url && cfg.key);
 
         if (!cfg.url || !cfg.key || !window.supabase) {
           supabaseClient = null;
