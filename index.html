@@ -832,7 +832,10 @@
       const SB_CFG_KEY = 'athar_ideal_sb_cfg_v1';
       const THEME_KEY = 'athar_ideal_theme_v1';
 
-      const todayStr = () => new Date().toISOString().slice(0, 10);
+      const todayStr = () => {
+        const d = new Date();
+        return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      };
 
       const WHO_BOYS_36_60 = [
         { m: 36, p3: 11.4, med: 14.3, p97: 18.0 },
@@ -1337,8 +1340,13 @@
         document.getElementById('growthModalTitle').textContent = item ? 'Edit Catatan Berat' : 'Tambah Catatan Berat';
         document.getElementById('growthId').value = item ? item.id : '';
         document.getElementById('growthDate').value = item ? item.record_date : todayStr();
-        document.getElementById('growthWeight').value = item ? item.weight_kg : '';
-        document.getElementById('growthHeight').value = item ? (item.height_cm || '') : '';
+        const history = [...state.growth].sort((a, b) => b.record_date.localeCompare(a.record_date));
+        const lastWeight = history.find(x => x.weight_kg)?.weight_kg;
+        const lastHeight = history.find(x => x.height_cm)?.height_cm;
+        const weightInput = document.getElementById('growthWeight');
+        weightInput.value = item ? item.weight_kg : '';
+        weightInput.placeholder = lastWeight || '13.5';
+        document.getElementById('growthHeight').value = item ? (item.height_cm || '') : (lastHeight || '');
         document.getElementById('growthNotes').value = item ? (item.notes || '') : '';
         openModal('growthModal');
       }
