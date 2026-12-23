@@ -491,6 +491,7 @@
       font-size: 13px;
     }
   </style>
+<style>#syncBadgeText{display:none}#loginScreen{position:fixed;inset:0;z-index:999;background:var(--bg,#0b1220);display:flex;align-items:center;justify-content:center;padding:20px}#loginScreen[hidden],#logoutBtn[hidden]{display:none}</style>
 </head>
 <body>
 
@@ -507,6 +508,7 @@
         <span class="sync-dot"></span>
         <span id="syncBadgeText">Lokal</span>
       </div>
+      <button type="button" class="icon-btn" data-action="goto-tab" data-tab="periksa" aria-label="Periksa Dokter">🩺</button>
       <button type="button" class="icon-btn" data-action="toggle-theme" title="Ganti Tema">☀️</button>
       <button type="button" class="icon-btn" data-action="goto-tab" data-tab="pengaturan" title="Pengaturan" aria-label="Pengaturan">⚙️</button>
     </div>
@@ -699,6 +701,7 @@
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="btn btn-primary btn-block" data-action="save-supabase">Simpan & Hubungkan</button>
           <button type="button" class="btn btn-secondary btn-block" data-action="sync-now">Sinkronkan Sekarang</button>
+          <button type="button" class="btn btn-secondary btn-block" data-ck="logout" id="logoutBtn" hidden>Keluar</button>
         </div>
       </div>
 
@@ -713,6 +716,15 @@
           <button type="button" class="btn btn-danger btn-block" data-action="reset-data">Reset Data Contoh</button>
         </div>
       </div>
+    </section>
+    <section class="tab-panel" id="tab-periksa">
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:10px;">Jadwal Periksa Dokter</h2>
+        <input type="hidden" id="ckId" />
+        <div class="form-group"><label class="form-label">Tanggal</label><input type="date" class="input" id="ckDate" /></div><div class="form-group"><label class="form-label">Jam</label><input type="time" class="input" id="ckTime" /></div><div class="form-group"><label class="form-label">Dokter / Tempat</label><input type="text" class="input" id="ckDoctor" /></div><div class="form-group"><label class="form-label">Catatan</label><input type="text" class="input" id="ckNotes" /></div><div class="form-group"><label class="form-label">Hasil / saran dokter</label><input type="text" class="input" id="ckResult" /></div>
+        <button type="button" class="btn btn-primary btn-block" data-ck="save">Simpan Jadwal</button>
+      </div>
+      <div id="ckList"></div>
     </section>
   </main>
 
@@ -996,6 +1008,11 @@
           } else if (state.rundown.length > 0) {
             await supabaseClient.from('athar_rundown').upsert(state.rundown);
           }
+
+          const cRes = await supabaseClient.from('athar_checkup').select('*');
+          if (cRes.error) throw cRes.error;
+          if (cRes.data.length > 0) state.checkup = cRes.data;
+          else if ((state.checkup || []).length > 0) await supabaseClient.from('athar_checkup').upsert(state.checkup);
 
           state.lastSync = new Date().toLocaleString('id-ID');
           saveStateLocal();
@@ -1304,7 +1321,98 @@
         document.getElementById('lastSyncText').textContent = state.lastSync || 'Belum pernah';
       }
 
+      let pendingClient = null;
+      const $ = id => document.getElementById(id);
+      const esc = v => String(v || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+      async function requireLogin() {
+        if (!supabaseClient) return false;
+        const { data } = await supabaseClient.auth.getSession();
+        $('logoutBtn').hidden = !data.session;
+        if (data.session) return true;
+        pendingClient = supabaseClient;
+        supabaseClient = null;
+        $('loginScreen').hidden = false;
+        setSyncStatus('', 'Lokal', 'Belum masuk. Data hanya tersimpan di HP.');
+        return false;
+      }
+
+      function calendarUrl(c) {
+        const day = c.check_date.replace(/-/g, '');
+        const t = (c.check_time || '09:00').replace(':', '') + '00';
+        return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Periksa dokter: ' + (c.doctor || '')) + `&dates=${day}T${t}/${day}T${t}&details=` + encodeURIComponent(c.notes || '');
+      }
+
+      function renderCheckup() {
+        const all = [...(state.checkup || [])].sort((a, b) => (a.check_date + (a.check_time || '')).localeCompare(b.check_date + (b.check_time || '')));
+        const card = c => `<div class="list-item" style="margin-bottom:8px">
+          <strong>${formatDateID(c.check_date)} ${esc(c.check_time)}</strong>
+          <div>${esc(c.doctor)}</div>
+          <div class="list-meta">${esc(c.notes)}${c.result ? '<br>Hasil: ' + esc(c.result) : ''}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn btn-secondary" data-ck="done" data-id="${esc(c.id)}">${c.is_done ? 'Batal selesai' : '✓ Selesai'}</button>
+            <button class="btn btn-secondary" data-ck="edit" data-id="${esc(c.id)}">Edit</button>
+            <button class="btn btn-danger" data-ck="del" data-id="${esc(c.id)}">Hapus</button>
+            ${c.is_done ? '' : `<a class="btn btn-secondary" target="_blank" rel="noopener" href="${esc(calendarUrl(c))}">Kalender</a>`}
+          </div></div>`;
+        const group = (title, items) => items.length ? `<div class="card"><h3 class="card-title" style="margin-bottom:8px">${title}</h3>${items.map(card).join('')}</div>` : '';
+        $('ckList').innerHTML = group('Akan Datang', all.filter(c => !c.is_done)) + group('Sudah Selesai', all.filter(c => c.is_done).reverse());
+      }
+
+      async function cloudCheckup(run) {
+        if (!supabaseClient) return;
+        const { error } = await run(supabaseClient.from('athar_checkup'));
+        if (error) showToast('Jadwal belum tersinkron: ' + error.message);
+      }
+
+      document.addEventListener('click', async e => {
+        const el = e.target.closest('[data-ck]');
+        if (!el) return;
+        const act = el.dataset.ck;
+        const item = (state.checkup || []).find(c => c.id === el.dataset.id);
+        const fields = { ckDate: 'check_date', ckTime: 'check_time', ckDoctor: 'doctor', ckNotes: 'notes', ckResult: 'result' };
+        if (act === 'login') {
+          const { error } = await pendingClient.auth.signInWithPassword({ email: $('loginEmail').value.trim(), password: $('loginPass').value });
+          if (error) return showToast('Gagal masuk: ' + error.message);
+          supabaseClient = pendingClient;
+          $('loginPass').value = '';
+          $('loginScreen').hidden = true;
+          $('logoutBtn').hidden = false;
+          syncAllFromSupabase();
+        } else if (act === 'skip') {
+          $('loginScreen').hidden = true;
+        } else if (act === 'logout') {
+          await supabaseClient?.auth.signOut();
+          initSupabase();
+          requireLogin();
+        } else if (act === 'save') {
+          if (!$('ckDate').value) return showToast('Isi tanggal dulu');
+          const id = $('ckId').value || 'c_' + Date.now();
+          const old = (state.checkup || []).find(c => c.id === id);
+          const row = { id, is_done: old ? old.is_done : false, updated_at: new Date().toISOString() };
+          for (const k in fields) row[fields[k]] = $(k).value;
+          state.checkup = [...(state.checkup || []).filter(c => c.id !== id), row];
+          ['ckId', ...Object.keys(fields)].forEach(k => $(k).value = '');
+          saveStateLocal(); renderCheckup(); showToast('Jadwal disimpan');
+          cloudCheckup(t => t.upsert(row));
+        } else if (act === 'done' && item) {
+          item.is_done = !item.is_done;
+          saveStateLocal(); renderCheckup();
+          cloudCheckup(t => t.upsert(item));
+        } else if (act === 'edit' && item) {
+          $('ckId').value = item.id;
+          for (const k in fields) $(k).value = item[fields[k]] || '';
+          $('ckDate').scrollIntoView({ block: 'center' });
+        } else if (act === 'del' && item) {
+          if (!confirm('Hapus jadwal ini?')) return;
+          state.checkup = state.checkup.filter(c => c !== item);
+          saveStateLocal(); renderCheckup();
+          cloudCheckup(t => t.delete().eq('id', item.id));
+        }
+      });
+
       function renderAll() {
+        renderCheckup();
         renderSummary();
         renderChart();
         renderRundown();
@@ -1607,12 +1715,14 @@
             const key = document.getElementById('sbKeyInput').value.trim();
             localStorage.setItem(SB_CFG_KEY, JSON.stringify({ url, key }));
             initSupabase();
-            if (url && key) syncAllFromSupabase();
+            if (url && key) requireLogin().then(ok => ok && syncAllFromSupabase());
             else showToast('Mode lokal diaktifkan');
           }
 
           else if (action === 'sync-now') {
-            syncAllFromSupabase();
+            initSupabase();
+            if (supabaseClient) requireLogin().then(ok => ok && syncAllFromSupabase());
+            else showToast('Isi URL & Key Supabase dulu');
           }
 
           else if (action === 'export-json') {
@@ -1636,6 +1746,7 @@
 
         initSupabase();
         renderAll();
+        requireLogin();
       });
     })();
   </script>
@@ -1646,5 +1757,11 @@
       });
     }
   </script>
+<div id="loginScreen" hidden><div class="card" style="width:100%;max-width:360px">
+    <h2 class="card-title" style="margin-bottom:12px;text-align:center">Athar Ideal</h2>
+    <div class="form-group"><label class="form-label">Email</label><input type="email" class="input" id="loginEmail" /></div><div class="form-group"><label class="form-label">Kata Sandi</label><input type="password" class="input" id="loginPass" /></div>
+    <button type="button" class="btn btn-primary btn-block" data-ck="login">Masuk</button>
+    <button type="button" class="btn btn-secondary btn-block" data-ck="skip" style="margin-top:8px">Pakai tanpa sinkron</button>
+  </div></div>
 </body>
 </html>
