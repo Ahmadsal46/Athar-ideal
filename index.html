@@ -385,7 +385,7 @@
       backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     }
     [data-theme="light"] .bottom-nav {
@@ -496,7 +496,7 @@
 
   <header class="app-header">
     <div class="brand">
-      <div class="brand-logo">AI</div>
+      <img class="brand-logo" alt="Logo Athar Ideal" src="data:image/png;base64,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" />
       <div>
         <h1 class="brand-title">Athar Ideal</h1>
         <p class="brand-sub" id="headerSub">Pantauan Pertumbuhan & Rundown</p>
@@ -577,36 +577,6 @@
       </div>
     </section>
 
-    <section class="tab-panel" id="tab-grafik">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Kurva Berat Badan vs Standar WHO</h2>
-            <p class="card-sub">Referensi laki-laki usia 24–36 bulan (P3, Median, P97)</p>
-          </div>
-        </div>
-        <div class="chart-wrap" id="whoChartContainer"></div>
-        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; font-size:11px; color:var(--muted);">
-          <span><strong style="color:#38bdf8;">●</strong> Berat Athar</span>
-          <span><strong style="color:#34d399;">—</strong> Median WHO</span>
-          <span><strong style="color:#f87171;">- -</strong> Batas Bawah (P3)</span>
-          <span><strong style="color:#fbbf24;">- -</strong> Batas Atas (P97)</span>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 class="card-title" style="margin-bottom:8px;">Panduan Cepat Status WHO</h3>
-        <div class="list-item" style="margin-bottom:8px;">
-          <strong class="text-green">Normal / Ideal</strong>
-          <div class="list-meta">Berat berada di antara garis P3 (batas bawah) dan P97 (batas atas) sesuai usia.</div>
-        </div>
-        <div class="list-item" style="margin-bottom:8px;">
-          <strong class="text-amber">Perlu Pantauan (Kurang / Risiko Lebih)</strong>
-          <div class="list-meta">Jika mendekati batas bawah, fokus tingkatkan frekuensi kalori padat dan evaluasi porsi habis di tab Rundown.</div>
-        </div>
-      </div>
-    </section>
-
     <section class="tab-panel" id="tab-rundown">
       <div class="card">
         <div class="card-header">
@@ -649,12 +619,40 @@
       <div class="card">
         <div class="card-header">
           <div>
+            <h2 class="card-title">Kurva Berat Badan vs Standar WHO</h2>
+            <p class="card-sub">Referensi laki-laki usia 24–36 bulan (P3, Median, P97)</p>
+          </div>
+        </div>
+        <div class="chart-wrap" id="whoChartContainer"></div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; font-size:11px; color:var(--muted);">
+          <span><strong style="color:#38bdf8;">●</strong> Berat Athar</span>
+          <span><strong style="color:#34d399;">—</strong> Median WHO</span>
+          <span><strong style="color:#f87171;">- -</strong> Batas Bawah (P3)</span>
+          <span><strong style="color:#fbbf24;">- -</strong> Batas Atas (P97)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
             <h2 class="card-title">Riwayat Pertumbuhan</h2>
             <p class="card-sub">Catatan berat & tinggi badan Athar</p>
           </div>
           <button type="button" class="btn btn-primary btn-sm" data-action="open-growth-modal">+ Tambah</button>
         </div>
         <div id="growthHistoryList"></div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Panduan Cepat Status WHO</h3>
+        <div class="list-item" style="margin-bottom:8px;">
+          <strong class="text-green">Normal / Ideal</strong>
+          <div class="list-meta">Berat berada di antara garis P3 (batas bawah) dan P97 (batas atas) sesuai usia.</div>
+        </div>
+        <div class="list-item" style="margin-bottom:8px;">
+          <strong class="text-amber">Perlu Pantauan (Kurang / Risiko Lebih)</strong>
+          <div class="list-meta">Jika mendekati batas bawah, fokus tingkatkan frekuensi kalori padat dan evaluasi porsi habis di tab Rundown.</div>
+        </div>
       </div>
     </section>
 
@@ -720,9 +718,6 @@
   <nav class="bottom-nav">
     <button type="button" class="nav-btn active" data-action="goto-tab" data-tab="ringkasan">
       <span class="ico">🏠</span><span>Ringkasan</span>
-    </button>
-    <button type="button" class="nav-btn" data-action="goto-tab" data-tab="grafik">
-      <span class="ico">📈</span><span>Grafik</span>
     </button>
     <button type="button" class="nav-btn" data-action="goto-tab" data-tab="rundown">
       <span class="ico">🍽️</span><span>Rundown</span>
