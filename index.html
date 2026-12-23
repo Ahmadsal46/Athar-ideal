@@ -385,7 +385,7 @@
       backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     }
     [data-theme="light"] .bottom-nav {
@@ -508,6 +508,7 @@
         <span id="syncBadgeText">Lokal</span>
       </div>
       <button type="button" class="icon-btn" data-action="toggle-theme" title="Ganti Tema">☀️</button>
+      <button type="button" class="icon-btn" data-action="goto-tab" data-tab="pengaturan" title="Pengaturan" aria-label="Pengaturan">⚙️</button>
     </div>
   </header>
 
@@ -620,7 +621,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Kurva Berat Badan vs Standar WHO</h2>
-            <p class="card-sub">Referensi laki-laki usia 24–36 bulan (P3, Median, P97)</p>
+            <p class="card-sub">Referensi laki-laki usia 36–60 bulan (P3, Median, P97)</p>
           </div>
         </div>
         <div class="chart-wrap" id="whoChartContainer"></div>
@@ -724,9 +725,6 @@
     </button>
     <button type="button" class="nav-btn" data-action="goto-tab" data-tab="riwayat">
       <span class="ico">📋</span><span>Riwayat</span>
-    </button>
-    <button type="button" class="nav-btn" data-action="goto-tab" data-tab="pengaturan">
-      <span class="ico">⚙️</span><span>Pengaturan</span>
     </button>
   </nav>
 
@@ -836,15 +834,40 @@
 
       const todayStr = () => new Date().toISOString().slice(0, 10);
 
-      const WHO_BOYS_24_36 = [
-        { m: 24, p3: 9.7, med: 12.2, p97: 15.3 },
-        { m: 26, p3: 10.0, med: 12.5, p97: 15.8 },
-        { m: 28, p3: 10.3, med: 12.9, p97: 16.3 },
-        { m: 30, p3: 10.5, med: 13.3, p97: 16.9 },
-        { m: 32, p3: 10.8, med: 13.7, p97: 17.4 },
-        { m: 34, p3: 11.1, med: 14.0, p97: 17.9 },
-        { m: 36, p3: 11.3, med: 14.3, p97: 18.3 }
+      const WHO_BOYS_36_60 = [
+        { m: 36, p3: 11.4, med: 14.3, p97: 18.0 },
+        { m: 37, p3: 11.6, med: 14.5, p97: 18.3 },
+        { m: 38, p3: 11.7, med: 14.7, p97: 18.5 },
+        { m: 39, p3: 11.8, med: 14.8, p97: 18.7 },
+        { m: 40, p3: 11.9, med: 15.0, p97: 19.0 },
+        { m: 41, p3: 12.1, med: 15.2, p97: 19.2 },
+        { m: 42, p3: 12.2, med: 15.3, p97: 19.4 },
+        { m: 43, p3: 12.3, med: 15.5, p97: 19.7 },
+        { m: 44, p3: 12.4, med: 15.7, p97: 19.9 },
+        { m: 45, p3: 12.5, med: 15.8, p97: 20.1 },
+        { m: 46, p3: 12.7, med: 16.0, p97: 20.4 },
+        { m: 47, p3: 12.8, med: 16.2, p97: 20.6 },
+        { m: 48, p3: 12.9, med: 16.3, p97: 20.9 },
+        { m: 49, p3: 13.0, med: 16.5, p97: 21.1 },
+        { m: 50, p3: 13.1, med: 16.7, p97: 21.3 },
+        { m: 51, p3: 13.3, med: 16.8, p97: 21.6 },
+        { m: 52, p3: 13.4, med: 17.0, p97: 21.8 },
+        { m: 53, p3: 13.5, med: 17.2, p97: 22.1 },
+        { m: 54, p3: 13.6, med: 17.3, p97: 22.3 },
+        { m: 55, p3: 13.7, med: 17.5, p97: 22.5 },
+        { m: 56, p3: 13.8, med: 17.7, p97: 22.8 },
+        { m: 57, p3: 13.9, med: 17.8, p97: 23.0 },
+        { m: 58, p3: 14.1, med: 18.0, p97: 23.3 },
+        { m: 59, p3: 14.2, med: 18.2, p97: 23.5 },
+        { m: 60, p3: 14.3, med: 18.3, p97: 23.8 }
       ];
+
+      function ageMonthsAt(birth, date) {
+        const b = new Date(birth), d = new Date(date);
+        let m = (d.getFullYear() - b.getFullYear()) * 12 + (d.getMonth() - b.getMonth());
+        if (d.getDate() < b.getDate()) m--;
+        return m;
+      }
 
       function defaultData() {
         const d = todayStr();
@@ -1085,13 +1108,14 @@
           document.getElementById('progressBar').style.width = `${pct}%`;
 
           const pill = document.getElementById('statusPill');
-          if (w < 10.5) {
-            pill.className = 'pill pill-amber';
-            pill.textContent = 'Perlu Pantau';
-          } else {
-            pill.className = 'pill pill-green';
-            pill.textContent = 'Ideal / Normal';
-          }
+          const ageAt = state.profile.birth_date ? ageMonthsAt(state.profile.birth_date, latest.record_date) : null;
+          const ref = WHO_BOYS_36_60.find(x => x.m === ageAt);
+          const [cls, txt] = !ref ? ['pill-accent', 'Di luar rentang']
+            : w < ref.p3 ? ['pill-amber', 'Perlu Pantau']
+            : w > ref.p97 ? ['pill-amber', 'Di atas P97']
+            : ['pill-green', 'Ideal / Normal'];
+          pill.className = 'pill ' + cls;
+          pill.textContent = txt;
         } else {
           document.getElementById('statWeight').textContent = '0 kg';
           document.getElementById('statHeight').textContent = '-';
@@ -1122,32 +1146,29 @@
       function renderChart() {
         const container = document.getElementById('whoChartContainer');
         const W = 600, H = 260, padL = 42, padR = 16, padT = 18, padB = 34;
-        const minM = 24, maxM = 36, minW = 9, maxW = 19;
+        const minM = 36, maxM = 60, minW = 10, maxW = 25;
 
         const xOf = m => padL + ((m - minM) / (maxM - minM)) * (W - padL - padR);
         const yOf = w => H - padB - ((w - minW) / (maxW - minW)) * (H - padT - padB);
 
-        const linePath = key => WHO_BOYS_24_36.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xOf(pt.m).toFixed(1)},${yOf(pt[key]).toFixed(1)}`).join(' ');
+        const linePath = key => WHO_BOYS_36_60.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xOf(pt.m).toFixed(1)},${yOf(pt[key]).toFixed(1)}`).join(' ');
 
         const sorted = [...state.growth].sort((a, b) => a.record_date.localeCompare(b.record_date));
         const bDate = state.profile.birth_date ? new Date(state.profile.birth_date) : null;
-        const userPts = sorted.map(g => {
-          let m = 28;
-          if (bDate) {
-            const gd = new Date(g.record_date);
-            m = (gd.getFullYear() - bDate.getFullYear()) * 12 + (gd.getMonth() - bDate.getMonth());
-            m = Math.max(minM, Math.min(maxM, m));
-          }
-          return { x: xOf(m), y: yOf(Number(g.weight_kg)), w: g.weight_kg, d: g.record_date };
+        const userPts = sorted.flatMap(g => {
+          if (!bDate) return [];
+          const m = ageMonthsAt(state.profile.birth_date, g.record_date);
+          if (m < minM || m > maxM) return [];
+          return [{ x: xOf(m), y: yOf(Number(g.weight_kg)), w: g.weight_kg, d: g.record_date }];
         });
 
         let gridLines = '';
-        for (let w = 10; w <= 18; w += 2) {
+        for (let w = 10; w <= 24; w += 2) {
           const y = yOf(w);
           gridLines += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-width="1" />`;
           gridLines += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${w}</text>`;
         }
-        WHO_BOYS_24_36.forEach(pt => {
+        WHO_BOYS_36_60.filter(pt => pt.m % 6 === 0).forEach(pt => {
           const x = xOf(pt.m);
           gridLines += `<text x="${x}" y="${H - 12}" text-anchor="middle" fill="var(--muted)" font-size="11">${pt.m}b</text>`;
         });
