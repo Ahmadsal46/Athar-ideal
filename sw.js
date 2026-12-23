@@ -1,4 +1,4 @@
-const CACHE_NAME = 'athar-ideal-pwa-v2';
+const CACHE_NAME = 'athar-ideal-pwa-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -25,13 +25,25 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  const req = event.request;
   // Jangan cache request ke Supabase agar data selalu real-time
-  if (event.request.url.includes('supabase.co')) {
+  if (req.method !== 'GET' || req.url.includes('supabase.co')) {
     return;
   }
+  // Ambil versi terbaru dari internet dulu, cache hanya dipakai saat offline
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).catch(() => caches.match('./index.html'));
-    })
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(req, copy)));
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(req).then((cached) =>
+          cached || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())
+        )
+      )
   );
 });
