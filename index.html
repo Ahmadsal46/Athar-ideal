@@ -492,6 +492,7 @@
     }
   </style>
 <style>#syncBadgeText{display:none}#loginScreen{position:fixed;inset:0;z-index:999;background:var(--bg,#0b1220);display:flex;align-items:center;justify-content:center;padding:20px}#loginScreen[hidden],#logoutBtn[hidden]{display:none}</style>
+<style>.rd-card{cursor:pointer;touch-action:manipulation;user-select:none}.rd-card .list-actions{display:none}.rd-card.open .list-actions{display:flex}</style>
 </head>
 <body>
 
@@ -567,8 +568,8 @@
         </div>
         <div class="hero-grid" style="margin-bottom:0;">
           <div class="stat-card">
-            <div class="stat-label">Jadwal Selesai</div>
-            <div class="stat-value" id="sumDoneCount">0/0</div>
+            <div class="stat-label">Jadwal Hari Ini</div>
+            <div class="stat-value" id="sumDoneCount">0</div>
             <div class="stat-note" id="sumDoneNote">Makan, Snack, Susu</div>
           </div>
           <div class="stat-card">
@@ -602,7 +603,7 @@
         </div>
 
         <div class="mini-stats" id="rundownDailyStats">
-          <div class="mini-box"><span>Selesai</span><strong id="rdStatDone">0/0</strong></div>
+          <div class="mini-box"><span>Jadwal</span><strong id="rdStatDone">0</strong></div>
           <div class="mini-box"><span>Disajikan</span><strong id="rdStatServed">0g</strong></div>
           <div class="mini-box"><span>Habis</span><strong id="rdStatEaten">0g</strong></div>
           <div class="mini-box"><span>Persen</span><strong id="rdStatPct">0%</strong></div>
@@ -622,8 +623,8 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Kurva Berat Badan vs Standar WHO</h2>
-            <p class="card-sub">Referensi laki-laki usia 36–60 bulan (P3, Median, P97)</p>
+            <h2 class="card-title">Grafik Berat Harian</h2>
+            <p class="card-sub">30 hari terakhir, dibanding standar WHO (laki-laki)</p>
           </div>
         </div>
         <div class="chart-wrap" id="whoChartContainer"></div>
@@ -631,7 +632,6 @@
           <span><strong style="color:#38bdf8;">●</strong> Berat Athar</span>
           <span><strong style="color:#34d399;">—</strong> Median WHO</span>
           <span><strong style="color:#f87171;">- -</strong> Batas Bawah (P3)</span>
-          <span><strong style="color:#fbbf24;">- -</strong> Batas Atas (P97)</span>
         </div>
       </div>
 
@@ -792,7 +792,8 @@
         <input type="hidden" id="rdCategory" value="Makan" />
       </div>
 
-      <div class="form-group">
+      <div class="form-group"><label class="form-label">Waktu</label><div style="display:flex;gap:8px"><button type="button" class="chip" data-waktu="0">Pagi</button><button type="button" class="chip" data-waktu="1">Siang</button><button type="button" class="chip" data-waktu="2">Malam</button></div></div>
+          <div class="form-group">
         <label class="form-label">Menu / Nama Makanan</label>
         <input type="text" class="input" id="rdMenu" placeholder="Contoh: Nasi tim ayam wortel" />
       </div>
@@ -1155,56 +1156,44 @@
         });
         const eatPct = served > 0 ? Math.round((eaten / served) * 100) : 0;
 
-        document.getElementById('sumDoneCount').textContent = `${doneCount}/${todayItems.length}`;
+        document.getElementById('sumDoneCount').textContent = todayItems.length;
         document.getElementById('sumFoodEaten').textContent = `${eaten} g`;
         document.getElementById('sumFoodPct').textContent = `${eatPct}% dari porsi makan`;
       }
 
       function renderChart() {
-        const container = document.getElementById('whoChartContainer');
-        const W = 600, H = 260, padL = 42, padR = 16, padT = 18, padB = 34;
-        const minM = 36, maxM = 60, minW = 10, maxW = 25;
+        const W = 360, H = 220, padL = 28, padR = 20, padT = 14, padB = 30;
+        const birth = state.profile.birth_date;
+        const [ty, tm, td] = todayStr().split('-').map(Number);
+        const days = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(ty, tm - 1, td - 29 + i)).toISOString().slice(0, 10));
+        const refs = days.map(d => birth ? WHO_BOYS_36_60.find(r => r.m === ageMonthsAt(birth, d)) : null);
+        const pts = state.growth.map(g => ({ i: days.indexOf(g.record_date), w: Number(g.weight_kg) }))
+          .filter(p => p.i >= 0 && p.w > 0).sort((a, b) => a.i - b.i);
+        const vals = [...pts.map(p => p.w), ...refs.flatMap(r => r ? [r.p3, r.med] : [])];
+        const lo = vals.length ? Math.floor(Math.min(...vals) - 0.5) : 10;
+        const hi = vals.length ? Math.ceil(Math.max(...vals) + 0.5) : 18;
+        const x = i => padL + (i / 29) * (W - padL - padR);
+        const y = w => H - padB - ((w - lo) / (hi - lo)) * (H - padT - padB);
+        const path = list => list.map((p, n) => `${n ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.w).toFixed(1)}`).join(' ');
+        const refPath = key => path(refs.flatMap((r, i) => r ? [{ i, w: r[key] }] : []));
 
-        const xOf = m => padL + ((m - minM) / (maxM - minM)) * (W - padL - padR);
-        const yOf = w => H - padB - ((w - minW) / (maxW - minW)) * (H - padT - padB);
-
-        const linePath = key => WHO_BOYS_36_60.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xOf(pt.m).toFixed(1)},${yOf(pt[key]).toFixed(1)}`).join(' ');
-
-        const sorted = [...state.growth].sort((a, b) => a.record_date.localeCompare(b.record_date));
-        const bDate = state.profile.birth_date ? new Date(state.profile.birth_date) : null;
-        const userPts = sorted.flatMap(g => {
-          if (!bDate) return [];
-          const m = ageMonthsAt(state.profile.birth_date, g.record_date);
-          if (m < minM || m > maxM) return [];
-          return [{ x: xOf(m), y: yOf(Number(g.weight_kg)), w: g.weight_kg, d: g.record_date }];
-        });
-
-        let gridLines = '';
-        for (let w = 10; w <= 24; w += 2) {
-          const y = yOf(w);
-          gridLines += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-width="1" />`;
-          gridLines += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${w}</text>`;
+        let grid = '';
+        const step = hi - lo > 8 ? 2 : 1;
+        for (let w = lo; w <= hi; w += step) {
+          grid += `<line x1="${padL}" y1="${y(w)}" x2="${W - padR}" y2="${y(w)}" stroke="var(--border)" /><text x="${padL - 6}" y="${y(w) + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${w}</text>`;
         }
-        WHO_BOYS_36_60.filter(pt => pt.m % 6 === 0).forEach(pt => {
-          const x = xOf(pt.m);
-          gridLines += `<text x="${x}" y="${H - 12}" text-anchor="middle" fill="var(--muted)" font-size="11">${pt.m}b</text>`;
+        [0, 7, 14, 21, 29].forEach(i => {
+          grid += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" fill="var(--muted)" font-size="11">${Number(days[i].slice(8))}/${Number(days[i].slice(5, 7))}</text>`;
         });
 
-        const userPath = userPts.length > 0
-          ? `<path d="${userPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="none" stroke="#38bdf8" stroke-width="3" />`
-          : '';
-        const dots = userPts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#38bdf8" stroke="var(--surface)" stroke-width="2" />`).join('');
-
-        container.innerHTML = `
+        document.getElementById('whoChartContainer').innerHTML = `
           <svg viewBox="0 0 ${W} ${H}" class="chart-svg">
-            ${gridLines}
-            <path d="${linePath('p3')}" fill="none" stroke="#f87171" stroke-width="1.5" stroke-dasharray="5,4" />
-            <path d="${linePath('med')}" fill="none" stroke="#34d399" stroke-width="2" />
-            <path d="${linePath('p97')}" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5,4" />
-            ${userPath}
-            ${dots}
-          </svg>
-        `;
+            ${grid}
+            <path d="${refPath('p3')}" fill="none" stroke="#f87171" stroke-width="1.5" stroke-dasharray="5,4" />
+            <path d="${refPath('med')}" fill="none" stroke="#34d399" stroke-width="2" />
+            <path d="${path(pts)}" fill="none" stroke="#38bdf8" stroke-width="3" />
+            ${pts.map(p => `<circle cx="${x(p.i)}" cy="${y(p.w)}" r="4.5" fill="#38bdf8" />`).join('')}
+          </svg>`;
       }
 
       function renderRundown() {
@@ -1225,7 +1214,7 @@
         });
         const pct = served > 0 ? Math.round((eaten / served) * 100) : 0;
 
-        document.getElementById('rdStatDone').textContent = `${doneCount}/${dayItems.length}`;
+        document.getElementById('rdStatDone').textContent = dayItems.length;
         document.getElementById('rdStatServed').textContent = `${served}g`;
         document.getElementById('rdStatEaten').textContent = `${eaten}g`;
         document.getElementById('rdStatPct').textContent = `${pct}%`;
@@ -1245,46 +1234,49 @@
         }
 
         listEl.innerHTML = filtered.map(item => {
-          const isMeal = item.category === 'Makan';
           const fw = Number(item.food_weight_g || 0);
-          const lw = Number(item.leftover_weight_g || 0);
-          const eatenItem = Math.max(0, fw - lw);
+          const eatenItem = Math.max(0, fw - Number(item.leftover_weight_g || 0));
           const pctItem = fw > 0 ? Math.round((eatenItem / fw) * 100) : 0;
-          const badgeClass = item.category === 'Makan' ? 'pill-accent' : item.category === 'Snack' ? 'pill-amber' : 'pill-green';
-
           return `
-            <div class="list-item">
-              <div class="list-top">
-                <div style="display:flex; gap:10px; align-items:flex-start;">
-                  <button type="button" class="check-btn ${item.is_done ? 'done' : ''}" data-action="toggle-rd-done" data-id="${item.id}">
-                    ${item.is_done ? '✓' : ''}
-                  </button>
-                  <div>
-                    <p class="list-title ${item.is_done ? 'done-text' : ''}">${item.menu_name}</p>
-                    <div class="list-meta">${item.schedule_time || '--:--'} • <span class="pill ${badgeClass}" style="padding:2px 8px;">${item.category}</span></div>
-                  </div>
-                </div>
-              </div>
-              ${isMeal ? `
-                <div class="mini-stats">
-                  <div class="mini-box"><span>Berat</span><strong>${fw}g</strong></div>
-                  <div class="mini-box"><span>Sisa</span><strong>${lw}g</strong></div>
-                  <div class="mini-box"><span>Habis</span><strong>${eatenItem}g (${pctItem}%)</strong></div>
-                  <div class="mini-box"><span>Durasi</span><strong>${item.duration_min || 0}m</strong></div>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill" style="width:${pctItem}%"></div>
-                </div>
-              ` : ''}
-              ${item.notes ? `<div class="list-meta" style="margin-top:8px;">📝 ${item.notes}</div>` : ''}
+            <div class="list-item rd-card" data-rd="${esc(item.id)}">
+              <p class="list-title">${esc(item.menu_name)}</p>
+              <div class="list-meta">${esc(item.schedule_time || '--:--')} · ${esc(item.category)} ${periodOf(item.schedule_time)}</div>
+              ${item.category === 'Makan' ? `
+                <div style="margin-top:4px">${eatenItem}/${fw}g (${pctItem}%) · ${Number(item.duration_min || 0)} mnt</div>
+                <div class="progress-track" style="margin-top:6px"><div class="progress-fill" style="width:${pctItem}%"></div></div>` : ''}
+              ${item.notes ? `<div class="list-meta" style="margin-top:6px">📝 ${esc(item.notes)}</div>` : ''}
               <div class="list-actions">
-                <button type="button" class="btn btn-secondary btn-sm" data-action="edit-rundown" data-id="${item.id}">Edit</button>
-                <button type="button" class="btn btn-danger btn-sm" data-action="delete-rundown" data-id="${item.id}">Hapus</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="edit-rundown" data-id="${esc(item.id)}">Edit</button>
+                <button type="button" class="btn btn-danger btn-sm" data-action="delete-rundown" data-id="${esc(item.id)}">Hapus</button>
               </div>
-            </div>
-          `;
+            </div>`;
         }).join('');
       }
+
+      const periodOf = t => !t ? '' : t < '11:00' ? 'Pagi' : t < '17:00' ? 'Siang' : 'Malam';
+      const MEAL_TIMES = { Makan: ['07:00', '12:00', '18:00'], Snack: ['09:30', '14:00', '19:00'], Susu: ['06:00', '13:00', '20:00'] };
+
+      function markPeriod() {
+        const now = periodOf(document.getElementById('rdTime').value);
+        document.querySelectorAll('[data-waktu]').forEach(c => c.classList.toggle('active', c.textContent === now));
+      }
+
+      let lastTap = { id: null, at: 0 };
+      document.addEventListener('click', e => {
+        const chip = e.target.closest('[data-waktu]');
+        if (chip) {
+          document.getElementById('rdTime').value = MEAL_TIMES[document.getElementById('rdCategory').value][chip.dataset.waktu];
+          return markPeriod();
+        }
+        const card = e.target.closest('[data-rd]');
+        if (!card || e.target.closest('button')) return;
+        const now = Date.now();
+        if (lastTap.id === card.dataset.rd && now - lastTap.at < 450) {
+          card.classList.toggle('open');
+          lastTap = { id: null, at: 0 };
+        } else lastTap = { id: card.dataset.rd, at: now };
+      });
+      document.addEventListener('change', e => { if (e.target.id === 'rdTime') markPeriod(); });
 
       function renderHistory() {
         const listEl = document.getElementById('growthHistoryList');
@@ -1468,6 +1460,7 @@
         document.getElementById('rdDuration').value = item ? (item.duration_min ?? '') : '25';
         document.getElementById('rdNotes').value = item ? (item.notes || '') : '';
         syncMealFieldsVisibility();
+        markPeriod();
         openModal('rundownModal');
       }
 
@@ -1590,6 +1583,7 @@
           }
 
           else if (action === 'delete-rundown') {
+            if (!confirm('Hapus jadwal ini?')) return;
             const id = el.dataset.id;
             state.rundown = state.rundown.filter(x => x.id !== id);
             saveStateLocal();
