@@ -493,6 +493,7 @@
   </style>
 <style>#syncBadgeText{display:none}#loginScreen{position:fixed;inset:0;z-index:999;background:var(--bg,#0b1220);display:flex;align-items:center;justify-content:center;padding:20px}#loginScreen[hidden],#logoutBtn[hidden]{display:none}</style>
 <style>.rd-card{cursor:pointer;touch-action:manipulation;user-select:none}.rd-card .list-actions{display:none}.rd-card.open .list-actions{display:flex}</style>
+<style>#cmpDates{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#cmpDates .input{min-width:0;width:100%;padding-left:8px;padding-right:4px}</style>
 </head>
 <body>
 
@@ -610,6 +611,20 @@
         </div>
       </div>
 
+      <div class="card">
+        <h2 class="card-title">Perbandingan dengan Kemarin</h2>
+        <div id="cmpDay"></div>
+        <details style="margin-top:12px">
+          <summary class="card-title">Riwayat per menu</summary>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button type="button" class="chip" data-cmp="slot" data-v="Makan Pagi">Makan Pagi</button><button type="button" class="chip" data-cmp="slot" data-v="Makan Siang">Makan Siang</button><button type="button" class="chip" data-cmp="slot" data-v="Makan Malam">Makan Malam</button><button type="button" class="chip" data-cmp="slot" data-v="Snack">Snack</button><button type="button" class="chip" data-cmp="slot" data-v="Susu">Susu</button></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button type="button" class="chip" data-cmp="range" data-v="7">7 Hari</button><button type="button" class="chip" data-cmp="range" data-v="30">30 Hari</button><button type="button" class="chip" data-cmp="range" data-v="custom">Pilih Tanggal</button></div>
+          <div id="cmpDates" class="form-grid" style="margin-top:10px">
+            <div class="form-group"><label class="form-label">Dari</label><input type="date" class="input" id="cmpFrom" /></div>
+            <div class="form-group"><label class="form-label">Sampai</label><input type="date" class="input" id="cmpTo" /></div>
+          </div>
+          <div id="cmpList" style="margin-top:10px"></div>
+        </details>
+      </div>
       <div id="rundownList"></div>
 
       <div class="card">
@@ -798,6 +813,7 @@
         <input type="text" class="input" id="rdMenu" placeholder="Contoh: Nasi tim ayam wortel" />
       </div>
 
+      <div id="milkFields" class="form-grid" style="display:none"><div class="form-group"><label class="form-label">Jumlah Susu (ml)</label><input type="number" inputmode="numeric" min="0" class="input" id="rdMilk" /></div><div class="form-group"><label class="form-label">Habis (ml)</label><input type="number" inputmode="numeric" min="0" class="input" id="rdMilkDone" /></div></div>
       <div id="mealDetailFields">
         <div class="form-grid">
           <div class="form-group">
@@ -1196,7 +1212,65 @@
           </svg>`;
       }
 
+      const cmp = { slot: 'Makan Pagi', range: '7' };
+      const shiftDate = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+      const inSlot = (x, slot) => (slot === 'Snack' || slot === 'Susu') ? x.category === slot : `${x.category} ${periodOf(x.schedule_time)}` === slot;
+      const served = x => Number(x.food_weight_g || 0);
+      const eatenOf = x => Math.max(0, served(x) - Number(x.leftover_weight_g || 0));
+
+      function sumFor(date, test) {
+        const items = state.rundown.filter(x => x.rundown_date === date && served(x) > 0 && test(x));
+        return items.length ? items.reduce((t, x) => t + eatenOf(x), 0) : null;
+      }
+
+      function renderCompare() {
+        const today = selectedRundownDate, prev = shiftDate(today, -1);
+        const slots = ['Makan', 'Susu'].flatMap(c => ['Pagi', 'Siang', 'Malam'].map(p => [`${c} ${p}`, c === 'Susu' ? 'ml' : 'g', x => inSlot(x, `${c} ${p}`)]));
+        slots.push(['Total makanan', 'g', x => x.category === 'Makan']);
+        const rows = slots.map(([name, unit, test]) => {
+          const a = sumFor(prev, test), b = sumFor(today, test);
+          if (a === null && b === null) return '';
+          const d = a === null || b === null ? null : b - a;
+          const diff = d === null ? '–' : d > 0 ? `<span style="color:#34d399">▲ ${d}</span>` : d < 0 ? `<span style="color:#f87171">▼ ${-d}</span>` : 'sama';
+          return `<span style="text-align:left">${name}</span><span>${a === null ? '–' : a + ' ' + unit}</span><span>${b === null ? '–' : b + ' ' + unit}</span><span>${diff}</span>`;
+        }).join('');
+        document.getElementById('cmpDay').innerHTML = rows
+          ? `<p class="card-sub">Jumlah habis, ${formatDateID(today)}</p><div style="display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:8px 4px;margin-top:8px;text-align:right;font-size:13px"><span></span><span class="list-meta">Kemarin</span><span class="list-meta">Hari ini</span><span class="list-meta">Selisih</span>${rows}</div>`
+          : '<p class="card-sub">Belum ada data untuk dibandingkan.</p>';
+
+        document.querySelectorAll('[data-cmp]').forEach(c => c.classList.toggle('active', c.dataset.v === cmp[c.dataset.cmp]));
+        const custom = cmp.range === 'custom';
+        document.getElementById('cmpDates').style.display = custom ? 'grid' : 'none';
+        const from = custom ? document.getElementById('cmpFrom').value : shiftDate(today, 1 - Number(cmp.range));
+        const to = custom ? document.getElementById('cmpTo').value : today;
+        const items = state.rundown.filter(x => x.rundown_date >= from && x.rundown_date <= to && inSlot(x, cmp.slot))
+          .sort((a, b) => (b.rundown_date + b.schedule_time).localeCompare(a.rundown_date + a.schedule_time));
+        const measured = items.filter(x => served(x) > 0 && cmp.slot !== 'Snack');
+        const unit = cmp.slot === 'Susu' ? 'ml' : 'g';
+        const total = measured.reduce((t, x) => t + eatenOf(x), 0);
+        const given = measured.reduce((t, x) => t + served(x), 0);
+        const avg = measured.length ? `<p>Rata-rata habis <strong>${Math.round(total / measured.length)} ${unit} (${Math.round(total / given * 100)}%)</strong></p>` : '';
+        document.getElementById('cmpList').innerHTML = items.length ? avg + items.map(x => {
+          const show = measured.includes(x);
+          return `<div style="border-top:1px solid var(--border);padding:8px 0">
+            <div>${formatDateID(x.rundown_date)} · ${esc(x.menu_name)}</div>
+            ${show ? `<div class="list-meta">${eatenOf(x)}/${served(x)} ${unit}</div><div class="progress-track" style="margin-top:4px"><div class="progress-fill" style="width:${Math.round(eatenOf(x) / served(x) * 100)}%"></div></div>` : ''}
+          </div>`;
+        }).join('') : '<p class="card-sub">Tidak ada jadwal pada rentang ini.</p>';
+      }
+
+      document.addEventListener('click', e => {
+        const c = e.target.closest('[data-cmp]');
+        if (!c) return;
+        cmp[c.dataset.cmp] = c.dataset.v;
+        const from = document.getElementById('cmpFrom'), to = document.getElementById('cmpTo');
+        if (c.dataset.v === 'custom' && !from.value) { to.value = selectedRundownDate; from.value = shiftDate(selectedRundownDate, -6); }
+        renderCompare();
+      });
+      document.addEventListener('change', e => { if (e.target.id === 'cmpFrom' || e.target.id === 'cmpTo') renderCompare(); });
+
       function renderRundown() {
+        renderCompare();
         const picker = document.getElementById('rundownDatePicker');
         if (picker.value !== selectedRundownDate) picker.value = selectedRundownDate;
 
@@ -1244,6 +1318,7 @@
               ${item.category === 'Makan' ? `
                 <div style="margin-top:4px">${eatenItem}/${fw}g (${pctItem}%) · ${Number(item.duration_min || 0)} mnt</div>
                 <div class="progress-track" style="margin-top:6px"><div class="progress-fill" style="width:${pctItem}%"></div></div>` : ''}
+              ${item.category === 'Susu' && fw > 0 ? `<div style="margin-top:4px">${eatenItem}/${fw} ml (${pctItem}%)</div>` : ''}
               ${item.notes ? `<div class="list-meta" style="margin-top:6px">📝 ${esc(item.notes)}</div>` : ''}
               <div class="list-actions">
                 <button type="button" class="btn btn-secondary btn-sm" data-action="edit-rundown" data-id="${esc(item.id)}">Edit</button>
@@ -1431,6 +1506,7 @@
         const cat = document.getElementById('rdCategory').value;
         document.getElementById('rdCategoryLabel').textContent = cat;
         document.getElementById('mealDetailFields').style.display = cat === 'Makan' ? 'block' : 'none';
+        document.getElementById('milkFields').style.display = cat === 'Susu' ? 'grid' : 'none';
       }
 
       function openGrowthModal(item = null) {
@@ -1459,6 +1535,9 @@
         document.getElementById('rdLeftover').value = item ? (item.leftover_weight_g ?? '') : '0';
         document.getElementById('rdDuration').value = item ? (item.duration_min ?? '') : '25';
         document.getElementById('rdNotes').value = item ? (item.notes || '') : '';
+        const milk = item && item.category === 'Susu' && item.food_weight_g ? Number(item.food_weight_g) : null;
+        document.getElementById('rdMilk').value = milk ?? '';
+        document.getElementById('rdMilkDone').value = milk === null ? '' : milk - Number(item.leftover_weight_g || 0);
         syncMealFieldsVisibility();
         markPeriod();
         openModal('rundownModal');
@@ -1623,8 +1702,11 @@
             const category = document.getElementById('rdCategory').value;
             const menu_name = document.getElementById('rdMenu').value.trim();
             const isMeal = category === 'Makan';
-            const food_weight_g = isMeal ? Number(document.getElementById('rdWeight').value || 0) : null;
-            const leftover_weight_g = isMeal ? Number(document.getElementById('rdLeftover').value || 0) : null;
+            const isMilk = category === 'Susu';
+            const milk = Number(document.getElementById('rdMilk').value || 0);
+            const milkDone = document.getElementById('rdMilkDone').value;
+            const food_weight_g = isMeal ? Number(document.getElementById('rdWeight').value || 0) : isMilk ? milk : null;
+            const leftover_weight_g = isMeal ? Number(document.getElementById('rdLeftover').value || 0) : isMilk ? Math.max(0, milk - Number(milkDone === '' ? milk : milkDone)) : null;
             const duration_min = isMeal ? Number(document.getElementById('rdDuration').value || 0) : null;
             const notes = document.getElementById('rdNotes').value.trim();
 
